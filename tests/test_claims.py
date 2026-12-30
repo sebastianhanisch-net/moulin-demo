@@ -6,6 +6,7 @@ import pytest
 
 import mo_constants as C
 import mo_evaluation as E
+import mo_mechanisms as M
 import mo_presets as P
 import mo_shares as H
 
@@ -40,6 +41,8 @@ def test_preset_liar_wins():
     assert (i, s, j) == (2, 0b01111, 4) and before == pytest.approx(33.85, abs=0.005) and after == pytest.approx(39.51, abs=0.005)
     gain, bid = a.deviations("moulin_shapley")[2]
     assert gain == pytest.approx(4.15, abs=0.005) and bid == pytest.approx(39.51, abs=0.005)
+    lie = lambda b: M.utility(a.v, a.run("moulin_shapley", np.where(np.arange(a.n) == 2, b, a.v)), 2) - M.utility(a.v, a.run("moulin_shapley", a.v), 2)
+    assert lie(39.52) == pytest.approx(4.15, abs=0.005) and lie(39.51) == 0.0      # README und Hilfetext nennen 39,52 (Schwelle 39,5102)
     assert max(g for g, _ in a.deviations("moulin_folk")) == 0.0 and max(g for g, _ in a.deviations("vcg")) == 0.0
 
 

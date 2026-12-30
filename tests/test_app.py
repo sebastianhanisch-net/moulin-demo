@@ -45,8 +45,19 @@ def test_liar_preset_shows_the_profitable_lie_after_the_best_lie_button():
     next(b for b in at.button if b.key == "preset_Ein Lügner gewinnt (Shapley)").click().run()
     _ok(at)
     best = next(b for b in at.button if b.key == "best_lie")
-    assert "39,51" in best.label
+    assert "39,52" in best.label
     best.click().run()
+    _ok(at)
+    assert any("Die Lüge lohnt sich: Nutzen 4,15 km statt 0,00 km" in w.value for w in at.warning)
+
+
+def test_the_displayed_best_lie_bid_works_when_typed_by_hand():
+    """Die Schwelle liegt bei 39,5102 km: der angezeigte Wert muss aufgerundet sein, sonst bewirkt das abgetippte Gebot nichts."""
+    at = _run()
+    next(b for b in at.button if b.key == "preset_Ein Lügner gewinnt (Shapley)").click().run()
+    shown = next(b for b in at.button if b.key == "best_lie").label.split("Gebot ")[1].split(" km")[0]
+    assert f"mindestens {shown} km" in P.PRESET_HELP["Ein Lügner gewinnt (Shapley)"]
+    next(n for n in at.number_input if n.label == "Gebot (km)").set_value(float(shown.replace(",", "."))).run()
     _ok(at)
     assert any("Die Lüge lohnt sich: Nutzen 4,15 km statt 0,00 km" in w.value for w in at.warning)
 
@@ -116,7 +127,7 @@ def test_prereq_experiment_runs_on_demand(monkeypatch):
     at = _run()
     next(b for b in at.button if b.key == "prereq_start").click().run()
     _ok(at)
-    assert at.session_state["prereq_on"] and any("Die Tourkosten sind fast nie submodular" in w.value for w in at.warning)
+    assert at.session_state["prereq_on"] and any("Die Tourkosten sind selten submodular" in w.value for w in at.warning)
 
 
 def test_compare_experiment_runs_on_demand(monkeypatch):

@@ -7,6 +7,8 @@ einer gemeinsamen Tour so, dass ehrliches Bieten sich lohnt?
 Lauffähig mit: streamlit run app.py
 """
 
+import math
+
 import numpy as np
 import streamlit as st
 
@@ -28,6 +30,11 @@ def de(x, digits=1):
 
 def pct(x, digits=0):
     return f"{de(100 * x, digits)} %"
+
+
+def up2(x):
+    """Gebot auf zwei Stellen aufgerundet: abgerundet verfehlte das angezeigte (abgetippte) Gebot die Schwelle."""
+    return math.ceil(x * 100 - 1e-6) / 100
 
 
 def group_label(mask, n):
@@ -82,7 +89,7 @@ with st.expander("So funktioniert der Moulin-Mechanismus", expanded=True):
    hinaus - und auch ein Zusammenschluss mehrerer Lügner ändert daran nichts (Moulin 1999; Moulin/Shenker 2001).
 5. **Wann gilt das für Shapley?** Moulin/Shenker: bei **submodularen** Kosten (abnehmende Grenzkosten) sind die Shapley-Anteile kreuzmonoton und decken die Kosten genau. Das Tourenspiel ist meist
    **nicht** submodular (Experiment unten) - dann greift die Garantie nicht.
-6. **Alternative.** Der **Grenzkosten-Mechanismus** (VCG/Clarke) ist wohlfahrtsmaximal und für Einzelne ehrlich, macht aber Verlust. Und die **Folk-Anteile des Spannbaums** sind immer kreuzmonoton -
+6. **Alternative.** Der **Grenzkosten-Mechanismus** (VCG/Clarke) ist wohlfahrtsmaximal und für Einzelne ehrlich, macht aber meist Verlust. Und die **Folk-Anteile des Spannbaums** sind immer kreuzmonoton -
    dafür rechnet man mit dem Spannbaum statt mit der Tour (ein Faktor 2 deckt jede Tour).
         """
     )
@@ -208,7 +215,7 @@ if bid_key not in st.session_state:
     st.session_state[bid_key] = round(truth, 2)
 bid = st.number_input("Gebot (km)", min_value=0.0, max_value=bmax, step=0.5, key=bid_key, help="Das wahre Gebot ist der Wert des Spediteurs.")
 if best_gain > 1e-6:
-    st.button(f"💡 Beste Lüge einsetzen (Gebot {de(best_bid, 2)} km)", on_click=_set_bid, args=(bid_key, best_bid), key="best_lie")
+    st.button(f"💡 Beste Lüge einsetzen (Gebot {de(up2(best_bid), 2)} km)", on_click=_set_bid, args=(bid_key, up2(best_bid)), key="best_lie")
 else:
     st.caption("Für diesen Spediteur gibt es in diesem Mechanismus keine lohnende Einzel-Lüge (alle Schwellen durchgerechnet).")
 cands = a.candidates(mech, li)
@@ -268,7 +275,7 @@ if st.session_state.get("prereq_on"):
     st.plotly_chart(build_prereq(rows_p), width="stretch", key="prereq_chart")
     uni = [r for r in rows_p if r["layout"] == "uniform"]
     st.warning(
-        f"**Befund:** Die Tourkosten sind fast nie submodular - bei gleichmäßig verteilten Stopps in {pct(uni[0]['submodular'])} der Instanzen bei {uni[0]['n']} Spediteuren, in {pct(uni[-1]['submodular'])} bei {uni[-1]['n']}. "
+        f"**Befund:** Die Tourkosten sind selten submodular - bei gleichmäßig verteilten Stopps in {pct(uni[0]['submodular'])} der Instanzen bei {uni[0]['n']} Spediteuren, in {pct(uni[-1]['submodular'])} bei {uni[-1]['n']}. "
         f"Entsprechend sind die Shapley-Anteile nur in {pct(uni[0]['shapley_cm'])} bzw. {pct(uni[-1]['shapley_cm'])} kreuzmonoton (bei Ballungszentren häufiger: {pct([r for r in rows_p if r['layout'] == 'clustered'][0]['shapley_cm'])} bis "
         f"{pct([r for r in rows_p if r['layout'] == 'clustered'][-1]['shapley_cm'])}). Die Folk-Anteile sind in {pct(min(r['folk_cm'] for r in rows_p))} aller Instanzen kreuzmonoton, und ihre Summe ist jedes Mal die Spannbaumlänge "
         f"(größte Abweichung {de(max(r['folk_budget_gap'] for r in rows_p), 6)} km). Der Preis: das Doppelte der Spannbaumlänge liegt im Mittel {pct(min(r['overcharge'] for r in rows_p) - 1)} bis {pct(max(r['overcharge'] for r in rows_p) - 1)} "
@@ -281,7 +288,7 @@ st.markdown("---")
 
 st.subheader("🔬 Die drei Mechanismen im Vergleich")
 st.caption(f"{C.COMPARE_N} Spediteure, {len(C.COMPARE_SEEDS)} feste Instanzen mit je {C.COMPARE_PROFILES} Wert-Profilen (Niveau {de(settings.theta)}, Faktor {de(settings.factor)}); geprüft werden Wohlfahrt, Budget und jede mögliche "
-           "Lüge allein und zu zweit.")
+           "Lüge allein und zu zweit (beim VCG ein Gitter, also nur eine untere Grenze).")
 if st.button("Mechanismen vergleichen (dauert etwa 20 Sekunden)", key="compare_start"):
     st.session_state["compare_on"] = True
 if st.session_state.get("compare_on"):
@@ -338,7 +345,7 @@ if st.session_state.get("search_on"):
     st.warning(
         f"**Befund:** In {res_s['shapley_hits']} von {res_s['profiles']} Profilen ({pct(res_s['shapley_hits'] / res_s['profiles'], 2)}) gewinnt ein Spediteur durch eine Lüge im Shapley-Mechanismus - selten, aber es gibt sie; "
         f"im Folk-Mechanismus mit denselben Profilen in {res_s['folk_hits']}. "
-        + (f"Beispiel: Vehikel-Seed {ex['seed']}, Spediteur {ex['carrier'] + 1} mit Wert {de(ex['value'], 2)} km bietet {de(ex['bid'], 2)} km und gewinnt {de(ex['gain'], 2)} km. " if ex else "")
+        + (f"Beispiel: Vehikel-Seed {ex['seed']}, Spediteur {ex['carrier'] + 1} mit Wert {de(ex['value'], 2)} km bietet {de(up2(ex['bid']), 2)} km und gewinnt {de(ex['gain'], 2)} km. " if ex else "")
         + "Das Preset \"Ein Lügner gewinnt (Shapley)\" zeigt einen Fall zum Nachklicken."
     )
 
@@ -351,8 +358,8 @@ st.markdown(
     """
 | Annahme | Was passiert, wenn sie verletzt ist | Wer setzt an |
 |---|---|---|
-| **Die Kosten sind submodular** | Dann sind Shapley-Anteile kreuzmonoton und Moulin ist kostendeckend und wohlfahrtsoptimal unter den strategiesicheren, budgetausgeglichenen Regeln (Moulin/Shenker 2001). Im Tourenspiel gilt das meist nicht (Experiment oben). | Spannbaum-Anteile (hier), Jain/Vazirani 2001 |
-| **Kostendeckung und Effizienz zugleich** | Unmöglich: budgetausgeglichene, strategiesichere Mechanismen sind nicht wohlfahrtsmaximal, und der wohlfahrtsmaximale macht Verlust (Moulin/Shenker 2001; Experiment oben). | – |
+| **Die Kosten sind submodular** | Dann sind Shapley-Anteile kreuzmonoton; Moulin damit ist kostendeckend und hat unter den gruppen-strategiesicheren, budgetausgeglichenen Regeln den kleinsten Wohlfahrtsverlust im schlimmsten Fall (Moulin/Shenker 2001). Im Tourenspiel gilt das meist nicht (Experiment oben). | Spannbaum-Anteile (hier), Jain/Vazirani 2001 |
+| **Kostendeckung und Effizienz zugleich** | Im Allgemeinen unmöglich: budgetausgeglichene, strategiesichere Mechanismen sind im Allgemeinen nicht wohlfahrtsmaximal, und der wohlfahrtsmaximale macht in der Regel Verlust (Moulin/Shenker 2001; Experiment oben). | – |
 | **Jeder Spediteur hat einen Stopp und eine Zahlungsbereitschaft** | Mit mehreren Stopps oder Wertfunktionen über Gruppen von Stopps wird aus der Frage "bedient oder nicht" eine kombinatorische Auktion. | auction-demo (Auktionen, VCG) |
 | **Kosten und Werte in derselben Einheit** | Der Nutzen ist quasi-linear (Wert minus Zahlung); Budgetgrenzen und Risikoscheu sind nicht abgebildet. | – |
 | **Die Kosten kennt der Mechanismus** | Hier sind die Kosten öffentlich bekannt (Tourlängen); Bieter, die sie melden, könnten sie verzerren. | myerson-satterthwaite-demo (Nachfolger) |
